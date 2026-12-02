@@ -16,7 +16,7 @@
 
 package com.ritense.valtimoplugins.github
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 
 abstract class BaseTest {
     protected val objectMapper: ObjectMapper = ObjectMapper()

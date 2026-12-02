@@ -16,11 +16,9 @@
 
 package com.ritense.valtimoplugins.github.client
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.databind.node.ArrayNode
-import com.fasterxml.jackson.databind.node.NullNode
 import com.ritense.valtimo.contract.annotation.SkipComponentScan
+import com.ritense.valtimo.contract.json.asIntLenient
+import com.ritense.valtimo.contract.json.asTextLenient
 import com.ritense.valtimoplugins.github.domain.GitHubConnectionProperties
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.http.HttpHeaders
@@ -30,6 +28,10 @@ import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientResponseException
 import org.springframework.web.util.UriComponentsBuilder
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ArrayNode
+import tools.jackson.databind.node.NullNode
 import java.net.URI
 
 /**
@@ -140,7 +142,7 @@ class GitHubClient(
                 body.isArray -> items.addAll(body as ArrayNode)
                 body.has("items") && body.get("items").isArray -> {
                     items.addAll(body.get("items") as ArrayNode)
-                    totalCount = body.get("total_count")?.takeIf { it.isInt }?.asInt()
+                    totalCount = body.get("total_count")?.takeIf { it.isInt }?.asIntLenient()
                 }
                 // A list endpoint that answered with a single object — `check-runs` and
                 // `workflow_runs` both wrap their array in one. Take the first array field.
@@ -227,13 +229,13 @@ class GitHubClient(
         val body =
             objectMapper.createObjectNode().apply {
                 put("query", query)
-                set<JsonNode>("variables", variables ?: objectMapper.createObjectNode())
+                set("variables", variables ?: objectMapper.createObjectNode())
             }
 
         val response = exchange(connection, HttpMethod.POST, connection.graphqlUri, body)
         val errors = response.body.get("errors")
         if (errors != null && errors.isArray && !errors.isEmpty) {
-            val messages = errors.joinToString("; ") { it.get("message")?.asText() ?: it.toString() }
+            val messages = errors.joinToString("; ") { it.get("message")?.asTextLenient() ?: it.toString() }
             throw GitHubException("GitHub GraphQL returned errors: $messages")
         }
         return response.body.get("data") ?: NullNode.instance
@@ -332,13 +334,13 @@ class GitHubClient(
         status: Int,
         body: JsonNode,
     ): String {
-        val message = body.get("message")?.asText()
+        val message = body.get("message")?.asTextLenient()
         val errors =
             body.get("errors")?.takeIf { it.isArray }?.joinToString("; ") { error ->
-                error.get("message")?.asText()
+                error.get("message")?.asTextLenient()
                     ?: listOfNotNull(
-                        error.get("field")?.asText(),
-                        error.get("code")?.asText(),
+                        error.get("field")?.asTextLenient(),
+                        error.get("code")?.asTextLenient(),
                     ).joinToString(" ")
             }
 

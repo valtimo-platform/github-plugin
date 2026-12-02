@@ -16,7 +16,6 @@
 
 package com.ritense.valtimoplugins.github.autoconfiguration
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.ritense.plugin.service.PluginService
 import com.ritense.resource.service.TemporaryResourceStorageService
 import com.ritense.valtimoplugins.github.client.GitHubClient
@@ -26,6 +25,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean
 import org.springframework.web.client.RestClient
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Wires the plugin up.
