@@ -16,8 +16,6 @@
 
 package com.ritense.valtimoplugins.github.plugin
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.ritense.plugin.annotation.Plugin
 import com.ritense.plugin.annotation.PluginAction
 import com.ritense.plugin.annotation.PluginActionProperty
@@ -30,6 +28,8 @@ import com.ritense.valtimoplugins.github.domain.RepositoryRef
 import com.ritense.valtimoplugins.github.service.GitHubOperations
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.operaton.bpm.engine.delegate.DelegateExecution
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import java.net.URI
 import java.util.Base64
 

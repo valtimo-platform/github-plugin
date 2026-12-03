@@ -64,7 +64,7 @@ class GitHubClientTest : BaseTest() {
 
         val result = client.getPaged(connection(), "/repos/o/r/issues")
 
-        assertThat(result.items.map { it.path("number").asInt() }).containsExactly(1, 2, 3)
+        assertThat(result.items.values().map { it.path("number").asInt() }).containsExactly(1, 2, 3)
         assertThat(result.truncated).isFalse()
         assertThat(server.requestCount).isEqualTo(2)
     }
@@ -168,7 +168,7 @@ class GitHubClientTest : BaseTest() {
 
         val result = client.getPaged(connection(), "/search/issues", mapOf("q" to "is:pr"))
 
-        assertThat(result.items.map { it.path("number").asInt() }).containsExactly(7)
+        assertThat(result.items.values().map { it.path("number").asInt() }).containsExactly(7)
         assertThat(result.totalCount).isEqualTo(1337)
     }
 
@@ -178,7 +178,7 @@ class GitHubClientTest : BaseTest() {
 
         val result = client.getPaged(connection(), "/repos/o/r/actions/runs")
 
-        assertThat(result.items.map { it.path("id").asInt() }).containsExactly(1, 2)
+        assertThat(result.items.values().map { it.path("id").asInt() }).containsExactly(1, 2)
     }
 
     @Test

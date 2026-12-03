@@ -16,7 +16,6 @@
 
 package com.ritense.valtimoplugins.github.service
 
-import com.fasterxml.jackson.databind.JsonNode
 import com.ritense.valtimoplugins.github.BaseTest
 import com.ritense.valtimoplugins.github.client.GitHubClient
 import com.ritense.valtimoplugins.github.client.GitHubException
@@ -34,6 +33,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import tools.jackson.databind.JsonNode
 import java.net.URI
 import java.util.Base64
 
@@ -502,7 +502,7 @@ class GitHubOperationsTest : BaseTest() {
         )
 
     private fun paged(body: String) =
-        GitHubClient.PagedResult(objectMapper.readTree(body) as com.fasterxml.jackson.databind.node.ArrayNode, false)
+        GitHubClient.PagedResult(objectMapper.readTree(body) as tools.jackson.databind.node.ArrayNode, false)
 
     private fun json(body: String): JsonNode = objectMapper.readTree(body)
 
