@@ -137,7 +137,7 @@ class GitHubPluginTest : BaseTest() {
             .thenReturn(
                 GitHubProjections.obj {
                     put("number", 12)
-                    set<com.fasterxml.jackson.databind.node.ArrayNode>(
+                    set(
                         "labels",
                         GitHubProjections.array(listOf("bug", "feedback")),
                     )
@@ -270,7 +270,7 @@ class GitHubPluginTest : BaseTest() {
 
         plugin.restRequest(execution, "POST", "/repos/o/r/issues", """{"title":"x"}""", null)
 
-        val captor = argumentCaptor<com.fasterxml.jackson.databind.JsonNode>()
+        val captor = argumentCaptor<tools.jackson.databind.JsonNode>()
         verify(operations).restRequest(any(), eq("POST"), eq("/repos/o/r/issues"), captor.capture())
         assertThat(captor.firstValue.path("title").asText()).isEqualTo("x")
     }

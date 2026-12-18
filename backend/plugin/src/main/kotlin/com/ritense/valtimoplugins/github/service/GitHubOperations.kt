@@ -16,11 +16,11 @@
 
 package com.ritense.valtimoplugins.github.service
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.databind.node.ArrayNode
-import com.fasterxml.jackson.databind.node.ObjectNode
 import com.ritense.valtimo.contract.annotation.SkipComponentScan
+import com.ritense.valtimo.contract.json.asBooleanLenient
+import com.ritense.valtimo.contract.json.asIntLenient
+import com.ritense.valtimo.contract.json.asLongLenient
+import com.ritense.valtimo.contract.json.asTextLenient
 import com.ritense.valtimoplugins.github.client.GitHubClient
 import com.ritense.valtimoplugins.github.client.GitHubException
 import com.ritense.valtimoplugins.github.domain.GitHubConnectionProperties
@@ -30,6 +30,9 @@ import com.ritense.valtimoplugins.github.service.GitHubProjections.list
 import com.ritense.valtimoplugins.github.service.GitHubProjections.obj
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ObjectNode
 import java.util.Base64
 
 /**
@@ -78,16 +81,16 @@ class GitHubOperations(
                     throw e
                 }
             }
-        return list(array(paged.items.map { GitHubProjections.repository(it) }), paged.truncated)
+        return list(array(paged.items.values().map { GitHubProjections.repository(it) }), paged.truncated)
     }
 
     fun getAuthenticatedUser(connection: GitHubConnectionProperties): ObjectNode {
         val user = client.get(connection, "/user")
         return obj {
-            put("login", user.path("login").asText(null))
-            put("name", user.path("name").asText(null))
-            put("type", user.path("type").asText(null))
-            put("url", user.path("html_url").asText(null))
+            put("login", user.path("login").asTextLenient(null))
+            put("name", user.path("name").asTextLenient(null))
+            put("type", user.path("type").asTextLenient(null))
+            put("url", user.path("html_url").asTextLenient(null))
         }
     }
 
@@ -124,7 +127,7 @@ class GitHubOperations(
                 ),
                 limit,
             )
-        return list(array(paged.items.map { GitHubProjections.issue(it) }), paged.truncated)
+        return list(array(paged.items.values().map { GitHubProjections.issue(it) }), paged.truncated)
     }
 
     fun getIssue(
@@ -141,6 +144,7 @@ class GitHubOperations(
                     client
                         .getPaged(connection, "/repos/$repository/issues/$number/comments")
                         .items
+                        .values()
                         .map { GitHubProjections.comment(it) },
                 )
             } else {
@@ -152,6 +156,7 @@ class GitHubOperations(
                     client
                         .getPaged(connection, "/repos/$repository/issues/$number/timeline")
                         .items
+                        .values()
                         .map { GitHubProjections.timelineEvent(it) },
                 )
             } else {
@@ -184,7 +189,7 @@ class GitHubOperations(
                 limit,
             )
         return list(
-            array(paged.items.map { GitHubProjections.issue(it) }),
+            array(paged.items.values().map { GitHubProjections.issue(it) }),
             paged.truncated,
             paged.totalCount,
         )
@@ -202,8 +207,8 @@ class GitHubOperations(
             obj {
                 put("title", title)
                 body?.let { put("body", it) }
-                if (labels.isNotEmpty()) set<ArrayNode>("labels", array(labels))
-                if (assignees.isNotEmpty()) set<ArrayNode>("assignees", array(assignees))
+                if (labels.isNotEmpty()) set("labels", array(labels))
+                if (assignees.isNotEmpty()) set("assignees", array(assignees))
             }
         return GitHubProjections.issue(client.post(connection, "/repos/$repository/issues", payload))
     }
@@ -244,7 +249,7 @@ class GitHubOperations(
             client.post(
                 connection,
                 "/repos/$repository/issues/$number/labels",
-                obj { set<ArrayNode>("labels", array(addLabels)) },
+                obj { set("labels", array(addLabels)) },
             )
         }
         removeLabels.forEach { label ->
@@ -260,7 +265,7 @@ class GitHubOperations(
             client.post(
                 connection,
                 "/repos/$repository/issues/$number/assignees",
-                obj { set<ArrayNode>("assignees", array(addAssignees)) },
+                obj { set("assignees", array(addAssignees)) },
             )
         }
         if (removeAssignees.isNotEmpty()) {
@@ -268,7 +273,7 @@ class GitHubOperations(
                 connection,
                 "DELETE",
                 "/repos/$repository/issues/$number/assignees",
-                body = obj { set<ArrayNode>("assignees", array(removeAssignees)) },
+                body = obj { set("assignees", array(removeAssignees)) },
             )
         }
 
@@ -311,7 +316,7 @@ class GitHubOperations(
                 ),
                 limit,
             )
-        return list(array(paged.items.map { GitHubProjections.pullRequest(it) }), paged.truncated)
+        return list(array(paged.items.values().map { GitHubProjections.pullRequest(it) }), paged.truncated)
     }
 
     fun getPullRequest(
@@ -328,20 +333,20 @@ class GitHubOperations(
 
         if (includeFiles) {
             val files = client.getPaged(connection, "/repos/$repository/pulls/$number/files")
-            projected.set<ArrayNode>("files", array(files.items.map { GitHubProjections.pullRequestFile(it) }))
+            projected.set("files", array(files.items.values().map { GitHubProjections.pullRequestFile(it) }))
             projected.put("filesTruncated", files.truncated)
         }
         if (includeReviews) {
             val reviews = client.getPaged(connection, "/repos/$repository/pulls/$number/reviews")
-            projected.set<ArrayNode>("reviews", array(reviews.items.map { GitHubProjections.review(it) }))
+            projected.set("reviews", array(reviews.items.values().map { GitHubProjections.review(it) }))
         }
         if (includeComments) {
             val comments = client.getPaged(connection, "/repos/$repository/issues/$number/comments")
-            projected.set<ArrayNode>("comments", array(comments.items.map { GitHubProjections.comment(it) }))
+            projected.set("comments", array(comments.items.values().map { GitHubProjections.comment(it) }))
         }
         if (includeChecks) {
-            val sha = pullRequest.path("head").path("sha").asText(null)
-            if (sha != null) projected.set<ObjectNode>("checks", getCheckStatus(connection, repository, sha))
+            val sha = pullRequest.path("head").path("sha").asTextLenient(null)
+            if (sha != null) projected.set("checks", getCheckStatus(connection, repository, sha))
         }
         return projected
     }
@@ -421,7 +426,7 @@ class GitHubOperations(
         draft: Boolean,
     ): ObjectNode {
         val nodeId =
-            client.get(connection, "/repos/$repository/pulls/$number").path("node_id").asText(null)
+            client.get(connection, "/repos/$repository/pulls/$number").path("node_id").asTextLenient(null)
                 ?: throw GitHubException("Pull request $repository#$number has no node id")
 
         val mutation =
@@ -456,9 +461,9 @@ class GitHubOperations(
             }
         val result = client.put(connection, "/repos/$repository/pulls/$number/merge", payload)
         return obj {
-            put("merged", result.path("merged").asBoolean(false))
-            put("sha", result.path("sha").asText(null))
-            put("message", result.path("message").asText(null))
+            put("merged", result.path("merged").asBooleanLenient(false))
+            put("sha", result.path("sha").asTextLenient(null))
+            put("message", result.path("message").asTextLenient(null))
         }
     }
 
@@ -498,8 +503,8 @@ class GitHubOperations(
         }
         val payload =
             obj {
-                if (reviewers.isNotEmpty()) set<ArrayNode>("reviewers", array(reviewers))
-                if (teamReviewers.isNotEmpty()) set<ArrayNode>("team_reviewers", array(teamReviewers))
+                if (reviewers.isNotEmpty()) set("reviewers", array(reviewers))
+                if (teamReviewers.isNotEmpty()) set("team_reviewers", array(teamReviewers))
             }
         return GitHubProjections.pullRequest(
             client.post(connection, "/repos/$repository/pulls/$number/requested_reviewers", payload),
@@ -540,26 +545,26 @@ class GitHubOperations(
                 )
             val page = data.path("repository").path("pullRequest").path("reviewThreads")
             page.path("nodes").forEach { thread ->
-                val resolved = thread.path("isResolved").asBoolean(false)
+                val resolved = thread.path("isResolved").asBooleanLenient(false)
                 if (onlyUnresolved && resolved) return@forEach
                 threads.add(
                     obj {
-                        put("id", thread.path("id").asText(null))
+                        put("id", thread.path("id").asTextLenient(null))
                         put("resolved", resolved)
-                        put("outdated", thread.path("isOutdated").asBoolean(false))
-                        put("path", thread.path("path").asText(null))
-                        put("line", thread.path("line").asInt(0))
-                        set<ArrayNode>(
+                        put("outdated", thread.path("isOutdated").asBooleanLenient(false))
+                        put("path", thread.path("path").asTextLenient(null))
+                        put("line", thread.path("line").asIntLenient(0))
+                        set(
                             "comments",
                             array(
-                                thread.path("comments").path("nodes").map { comment ->
+                                thread.path("comments").path("nodes").values().map { comment ->
                                     obj {
-                                        put("id", comment.path("databaseId").asLong())
-                                        put("nodeId", comment.path("id").asText(null))
-                                        put("author", comment.path("author").path("login").asText(null))
-                                        put("body", comment.path("body").asText(null))
-                                        put("url", comment.path("url").asText(null))
-                                        put("createdAt", comment.path("createdAt").asText(null))
+                                        put("id", comment.path("databaseId").asLongLenient())
+                                        put("nodeId", comment.path("id").asTextLenient(null))
+                                        put("author", comment.path("author").path("login").asTextLenient(null))
+                                        put("body", comment.path("body").asTextLenient(null))
+                                        put("url", comment.path("url").asTextLenient(null))
+                                        put("createdAt", comment.path("createdAt").asTextLenient(null))
                                     }
                                 },
                             ),
@@ -567,8 +572,8 @@ class GitHubOperations(
                     },
                 )
             }
-            cursor = page.path("pageInfo").path("endCursor").asText(null)
-            hasNext = page.path("pageInfo").path("hasNextPage").asBoolean(false)
+            cursor = page.path("pageInfo").path("endCursor").asTextLenient(null)
+            hasNext = page.path("pageInfo").path("hasNextPage").asBooleanLenient(false)
             pages++
         } while (hasNext && cursor != null && pages < connection.maxPages)
 
@@ -623,8 +628,8 @@ class GitHubOperations(
                 ?.value
                 ?.path("thread")
         return obj {
-            put("id", thread?.path("id")?.asText(null) ?: threadId)
-            put("resolved", thread?.path("isResolved")?.asBoolean(resolve) ?: resolve)
+            put("id", thread?.path("id")?.asTextLenient(null) ?: threadId)
+            put("resolved", thread?.path("isResolved")?.asBooleanLenient(resolve) ?: resolve)
         }
     }
 
@@ -685,33 +690,34 @@ class GitHubOperations(
             client
                 .getPaged(connection, "/repos/$repository/commits/$ref/check-runs")
                 .items
+                .values()
                 .map { run ->
                     GitHubProjections.check(
-                        name = run.path("name").asText(null),
-                        status = run.path("status").asText(null),
-                        conclusion = run.path("conclusion").asText(null),
-                        url = run.path("html_url").asText(null),
+                        name = run.path("name").asTextLenient(null),
+                        status = run.path("status").asTextLenient(null),
+                        conclusion = run.path("conclusion").asTextLenient(null),
+                        url = run.path("html_url").asTextLenient(null),
                         kind = "check_run",
                     )
                 }
 
         val combined = client.get(connection, "/repos/$repository/commits/$ref/status")
         val statuses =
-            combined.path("statuses").map { status ->
+            combined.path("statuses").values().map { status ->
                 GitHubProjections.check(
-                    name = status.path("context").asText(null),
-                    status = if (status.path("state").asText("") == "pending") "in_progress" else "completed",
-                    conclusion = status.path("state").asText(null),
-                    url = status.path("target_url").asText(null),
+                    name = status.path("context").asTextLenient(null),
+                    status = if (status.path("state").asTextLenient("") == "pending") "in_progress" else "completed",
+                    conclusion = status.path("state").asTextLenient(null),
+                    url = status.path("target_url").asTextLenient(null),
                     kind = "status",
                 )
             }
 
         val all = checkRuns + statuses
         val failing =
-            all.filter { it.path("conclusion").asText("") in FAILING_CONCLUSIONS }
+            all.filter { it.path("conclusion").asTextLenient("") in FAILING_CONCLUSIONS }
         val pending =
-            all.filter { it.path("status").asText("") != "completed" }
+            all.filter { it.path("status").asTextLenient("") != "completed" }
 
         return obj {
             put("ref", ref)
@@ -727,8 +733,8 @@ class GitHubOperations(
             put("total", all.size)
             put("failing", failing.size)
             put("pending", pending.size)
-            set<ArrayNode>("checks", array(all))
-            set<ArrayNode>("failingChecks", array(failing))
+            set("checks", array(all))
+            set("failingChecks", array(failing))
         }
     }
 
@@ -747,7 +753,7 @@ class GitHubOperations(
                 mapOf("branch" to branch, "status" to status, "event" to event),
                 limit,
             )
-        return list(array(paged.items.map { GitHubProjections.workflowRun(it) }), paged.truncated)
+        return list(array(paged.items.values().map { GitHubProjections.workflowRun(it) }), paged.truncated)
     }
 
     fun getWorkflowRun(
@@ -764,11 +770,12 @@ class GitHubOperations(
                 client
                     .getPaged(connection, "/repos/$repository/actions/runs/$runId/jobs", mapOf("filter" to "latest"))
                     .items
+                    .values()
                     .map { GitHubProjections.job(it) }
-            projected.set<ArrayNode>("jobs", array(jobs))
-            projected.set<ArrayNode>(
+            projected.set("jobs", array(jobs))
+            projected.set(
                 "failedJobs",
-                array(jobs.filter { it.path("conclusion").asText("") in FAILING_CONCLUSIONS }),
+                array(jobs.filter { it.path("conclusion").asTextLenient("") in FAILING_CONCLUSIONS }),
             )
         }
         return projected
@@ -855,15 +862,15 @@ class GitHubOperations(
             return obj {
                 put("path", path)
                 put("type", "directory")
-                set<ArrayNode>(
+                set(
                     "entries",
                     array(
-                        file.map { entry ->
+                        file.values().map { entry ->
                             obj {
-                                put("name", entry.path("name").asText(null))
-                                put("path", entry.path("path").asText(null))
-                                put("type", entry.path("type").asText(null))
-                                put("size", entry.path("size").asInt(0))
+                                put("name", entry.path("name").asTextLenient(null))
+                                put("path", entry.path("path").asTextLenient(null))
+                                put("type", entry.path("type").asTextLenient(null))
+                                put("size", entry.path("size").asIntLenient(0))
                             }
                         },
                     ),
@@ -871,7 +878,7 @@ class GitHubOperations(
             }
         }
 
-        val encoded = file.path("content").asText("").replace("\n", "")
+        val encoded = file.path("content").asTextLenient("").replace("\n", "")
         val bytes = runCatching { Base64.getMimeDecoder().decode(encoded) }.getOrNull()
         // A NUL byte is the cheap and reliable tell that this is not text. Anything else -- a
         // UTF-8 sequence that does not decode -- comes back with replacement characters, which
@@ -879,11 +886,11 @@ class GitHubOperations(
         val text = bytes?.let { String(it, Charsets.UTF_8) }?.takeIf { !it.contains('\u0000') }
 
         return obj {
-            put("path", file.path("path").asText(path))
+            put("path", file.path("path").asTextLenient(path))
             put("type", "file")
-            put("sha", file.path("sha").asText(null))
-            put("size", file.path("size").asInt(0))
-            put("url", file.path("html_url").asText(null))
+            put("sha", file.path("sha").asTextLenient(null))
+            put("size", file.path("size").asIntLenient(0))
+            put("url", file.path("html_url").asTextLenient(null))
             if (text != null) put("content", text) else put("contentBase64", encoded)
             put("binary", text == null)
         }
@@ -915,7 +922,7 @@ class GitHubOperations(
                     client
                         .get(connection, "/repos/$repository/contents/$path", mapOf("ref" to branch))
                         .path("sha")
-                        .asText(null)
+                        .asTextLenient(null)
                 }.getOrNull()
 
         val payload =
@@ -928,11 +935,11 @@ class GitHubOperations(
         val result = client.put(connection, "/repos/$repository/contents/$path", payload)
 
         return obj {
-            put("path", result.path("content").path("path").asText(path))
-            put("sha", result.path("content").path("sha").asText(null))
-            put("url", result.path("content").path("html_url").asText(null))
-            put("downloadUrl", result.path("content").path("download_url").asText(null))
-            put("commitSha", result.path("commit").path("sha").asText(null))
+            put("path", result.path("content").path("path").asTextLenient(path))
+            put("sha", result.path("content").path("sha").asTextLenient(null))
+            put("url", result.path("content").path("html_url").asTextLenient(null))
+            put("downloadUrl", result.path("content").path("download_url").asTextLenient(null))
+            put("commitSha", result.path("commit").path("sha").asTextLenient(null))
             put("updated", sha != null)
         }
     }
@@ -950,7 +957,7 @@ class GitHubOperations(
         require(branchName.isNotBlank()) { "A branch name is required" }
         val base = fromRef?.takeIf { it.isNotBlank() } ?: defaultBranch(connection, repository)
         val baseSha =
-            client.get(connection, "/repos/$repository/commits/$base").path("sha").asText(null)
+            client.get(connection, "/repos/$repository/commits/$base").path("sha").asTextLenient(null)
                 ?: throw GitHubException("Could not resolve '$base' in $repository")
 
         return try {
@@ -965,7 +972,7 @@ class GitHubOperations(
                 )
             obj {
                 put("branch", branchName)
-                put("sha", created.path("object").path("sha").asText(baseSha))
+                put("sha", created.path("object").path("sha").asTextLenient(baseSha))
                 put("from", base)
                 put("created", true)
             }
@@ -974,7 +981,7 @@ class GitHubOperations(
             val existing = client.get(connection, "/repos/$repository/git/ref/heads/$branchName")
             obj {
                 put("branch", branchName)
-                put("sha", existing.path("object").path("sha").asText(null))
+                put("sha", existing.path("object").path("sha").asTextLenient(null))
                 put("from", base)
                 put("created", false)
             }
@@ -1012,13 +1019,14 @@ class GitHubOperations(
                 .path("issue")
                 .path("projectItems")
                 .path("nodes")
+                .values()
                 .map { item ->
                     obj {
-                        put("itemId", item.path("id").asText(null))
-                        put("projectId", item.path("project").path("id").asText(null))
-                        put("projectTitle", item.path("project").path("title").asText(null))
-                        put("projectNumber", item.path("project").path("number").asInt(0))
-                        set<ArrayNode>("fields", array(item.path("fieldValues").path("nodes").mapNotNull(::fieldValue)))
+                        put("itemId", item.path("id").asTextLenient(null))
+                        put("projectId", item.path("project").path("id").asTextLenient(null))
+                        put("projectTitle", item.path("project").path("title").asTextLenient(null))
+                        put("projectNumber", item.path("project").path("number").asIntLenient(0))
+                        set("fields", array(item.path("fieldValues").path("nodes").mapNotNull(::fieldValue)))
                     }
                 }
 
@@ -1070,7 +1078,7 @@ class GitHubOperations(
                     put("projectId", projectId)
                     put("itemId", itemId)
                     put("fieldId", fieldId)
-                    set<ObjectNode>("value", valueNode)
+                    set("value", valueNode)
                 },
             )
 
@@ -1081,7 +1089,7 @@ class GitHubOperations(
                     .path("updateProjectV2ItemFieldValue")
                     .path("projectV2Item")
                     .path("id")
-                    .asText(itemId),
+                    .asTextLenient(itemId),
             )
             put("fieldId", fieldId)
             put("value", value)
@@ -1125,30 +1133,30 @@ class GitHubOperations(
         connection: GitHubConnectionProperties,
         repository: RepositoryRef,
     ): String =
-        client.get(connection, "/repos/$repository").path("default_branch").asText(null)
+        client.get(connection, "/repos/$repository").path("default_branch").asTextLenient(null)
             ?: throw GitHubException("Could not determine the default branch of $repository")
 
     private fun fieldValue(node: JsonNode): ObjectNode? {
         val field = node.path("field")
-        val name = field.path("name").asText(null) ?: return null
+        val name = field.path("name").asTextLenient(null) ?: return null
         return obj {
-            put("fieldId", field.path("id").asText(null))
+            put("fieldId", field.path("id").asTextLenient(null))
             put("name", name)
-            put("type", node.path("__typename").asText(null))
+            put("type", node.path("__typename").asTextLenient(null))
             when {
-                node.has("text") -> put("value", node.path("text").asText(null))
+                node.has("text") -> put("value", node.path("text").asTextLenient(null))
                 node.has("name") -> {
-                    put("value", node.path("name").asText(null))
-                    put("optionId", node.path("optionId").asText(null))
+                    put("value", node.path("name").asTextLenient(null))
+                    put("optionId", node.path("optionId").asTextLenient(null))
                 }
                 node.has("title") -> {
-                    put("value", node.path("title").asText(null))
-                    put("iterationId", node.path("iterationId").asText(null))
-                    put("startDate", node.path("startDate").asText(null))
-                    put("duration", node.path("duration").asInt(0))
+                    put("value", node.path("title").asTextLenient(null))
+                    put("iterationId", node.path("iterationId").asTextLenient(null))
+                    put("startDate", node.path("startDate").asTextLenient(null))
+                    put("duration", node.path("duration").asIntLenient(0))
                 }
-                node.has("date") -> put("value", node.path("date").asText(null))
-                node.has("number") -> put("value", node.path("number").asText(null))
+                node.has("date") -> put("value", node.path("date").asTextLenient(null))
+                node.has("number") -> put("value", node.path("number").asTextLenient(null))
                 else -> putNull("value")
             }
         }
